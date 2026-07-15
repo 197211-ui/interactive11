@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Интерактивная таблица расходов</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Inter', -apple-system, sans-serif;
+    }
+
+    body {
+      background: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    /* контейнер — фиксированная ширина, чтобы колонки были ~4 см */
+    .container {
+      max-width: 480px;          /* сужаем до 480px → две колонки по ~4 см */
+      width: 100%;
+      background: white;
+      border-radius: 28px;
+      box-shadow: 0 20px 40px -12px rgba(0,0,0,0.12);
+      padding: 20px 16px 52px 16px;
+      position: relative;
+      transition: all 0.2s ease;
+      font-size: 14px;
+    }
+
+    /* увеличенный режим — шрифт 20px */
+    .container.zoomed {
+      font-size: 20px;
+    }
+    .container.zoomed .child-item {
+      font-size: 20px;
+    }
+    .container.zoomed .right-list li {
+      font-size: 20px;
+    }
+    .container.zoomed .parent-label {
+      font-size: 20px;
+    }
+    .container.zoomed .card-title {
+      font-size: 20px;
+    }
+    .container.zoomed .main-header .pill {
+      font-size: 20px;
+      padding: 10px 18px;
+    }
+
+    /* лупа — как просили (маленькая, но функциональная) */
+    .zoom-icon {
+      position: absolute;
+      bottom: 12px;
+      right: 14px;
+      font-size: 14px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f1f5f9;
+      border-radius: 40px;
+      cursor: pointer;
+      color: #1e2f3f;
+      border: 1px solid #e2eaf3;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+      transition: 0.15s;
+      user-select: none;
+      z-index: 10;
+      line-height: 1;
+    }
+    .zoom-icon:hover {
+      background: #e6edf6;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.04);
+    }
+    .zoom-icon:active {
+      transform: scale(0.92);
+    }
+
+    /* шапка */
+    .main-header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .main-header .pill {
+      display: inline-block;
+      background: #95CAFA;
+      padding: 8px 18px;
+      border-radius: 60px;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+      color: #0b1e2e;
+      box-shadow: 0 2px 6px rgba(149, 202, 250, 0.2);
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    /* сетка — две колонки, сужаем за счёт максимальной ширины контейнера */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      align-items: start;
+    }
+
+    /* левая группа */
+    .left-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .left-parent {
+      background: #fbfdff;
+      border-radius: 18px;
+      padding: 10px 8px;
+      border: 1px solid #e3ebf5;
+    }
+    .left-parent .parent-label {
+      font-weight: 500;
+      font-size: 11.5px;
+      color: #153243;
+      margin-bottom: 10px;
+      letter-spacing: 0.1px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .child-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .child-item {
+      background: white;
+      border-radius: 16px;
+      padding: 8px 10px;
+      border: 1px solid #e6eff8;
+      font-size: 11.5px;
+      color: #1f3345;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.01);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .child-item:first-child {
+      border-left: 4px solid #95CAFA;
+    }
+    .child-item:last-child {
+      border-left: 4px solid #b3d9f7;
+    }
+
+    /* правая карточка */
+    .right-card {
+      background: #fbfdff;
+      border-radius: 18px;
+      padding: 10px 8px;
+      border: 1px solid #e3ebf5;
+    }
+    .right-card .card-title {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #1e2f3f;
+      margin-bottom: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid #e2ecf7;
+      letter-spacing: 0.2px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .right-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .right-list li {
+      padding: 5px 0 5px 2px;
+      border-bottom: 1px solid #edf3fa;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #1c3142;
+      letter-spacing: 0.1px;
+      word-break: break-word;
+    }
+    .right-list li:last-child {
+      border-bottom: none;
+    }
+    .right-list li::before {
+      content: "•";
+      color: #95CAFA;
+      font-weight: 600;
+      display: inline-block;
+      width: 12px;
+      margin-left: -2px;
+      font-size: 12px;
+    }
+
+    /* адаптив: на узких экранах колонки в ряд, но ширина остаётся 480px */
+    @media (max-width: 520px) {
+      .container {
+        max-width: 100%;
+        padding: 16px 10px 52px 10px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .main-header .pill {
+        font-size: 14px;
+        padding: 8px 14px;
+      }
+      .zoom-icon {
+        bottom: 10px;
+        right: 10px;
+        width: 26px;
+        height: 26px;
+        font-size: 12px;
+      }
+      /* в мобильном увеличении тоже 20px */
+      .container.zoomed {
+        font-size: 20px;
+      }
+      .container.zoomed .child-item,
+      .container.zoomed .right-list li,
+      .container.zoomed .parent-label,
+      .container.zoomed .card-title,
+      .container.zoomed .main-header .pill {
+        font-size: 20px;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .container {
+        padding: 12px 6px 48px 6px;
+      }
+      .child-item {
+        padding: 6px 8px;
+      }
+      .right-list li {
+        padding: 4px 0;
+      }
+      .left-parent {
+        padding: 8px 6px;
+      }
+      .right-card {
+        padding: 8px 6px;
+      }
+    }
+
+    /* полностью скрываем любые следы памятки */
+    .footnote, .container .footnote, [class*="footnote"] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+<div class="container" id="mainContainer">
+  <!-- Лупа (увеличение до 20px) -->
+  <div class="zoom-icon" id="zoomToggle" title="Увеличить / уменьшить">🔍</div>
+
+  <!-- центральный заголовок -->
+  <div class="main-header">
+    <div class="pill">Расходы экономического субъекта</div>
+  </div>
+
+  <!-- два столбца (сужаем до ~4 см за счёт max-width контейнера) -->
+  <div class="grid">
+    <!-- левая колонка -->
+    <div class="left-group">
+      <div class="left-parent">
+        <div class="parent-label">Расходы, включаемые в чистую прибыль (убыток)</div>
+        <div class="child-grid">
+          <div class="child-item">Расходы по обычным видам деятельности</div>
+          <div class="child-item">Расходы, отличные от расходов по обычным видам деятельности</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- правая колонка -->
+    <div class="right-card">
+      <div class="card-title">Расходы, НЕ включаемые в чистую прибыль (убыток)</div>
+      <ul class="right-list">
+        <li>Суммы корректировок, связанных с изменением учётной политики организации</li>
+        <li>Курсовые разницы (в отношении активов и обязательств, используемых для ведения деятельности за пределами РФ)</li>
+        <li>Суммы уценки основных средств, отличных от инвестиционной недвижимости</li>
+        <li>Суммы уценки НМА</li>
+      </ul>
+    </div>
+  </div>
+  <!-- памятка полностью удалена -->
+</div>
+
+<script>
+  (function() {
+    const container = document.getElementById('mainContainer');
+    const zoomBtn = document.getElementById('zoomToggle');
+    let zoomActive = false;
+
+    zoomBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      zoomActive = !zoomActive;
+      container.classList.toggle('zoomed', zoomActive);
+      zoomBtn.title = zoomActive ? 'Уменьшить' : 'Увеличить';
+    });
+  })();
+</script>
+
+<style>
+  /* плавные переходы */
+  .container {
+    transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .container.zoomed {
+    transform: scale(1);
+    transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .main-header .pill {
+    background: #95CAFA;
+    color: #0b1e2e;
+  }
+  body, .container, .left-parent, .right-card, .child-item, .right-list li {
+    font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  .child-item {
+    font-weight: 400;
+  }
+  .parent-label {
+    font-weight: 500;
+  }
+  .card-title {
+    font-weight: 500;
+  }
+</style>
+</body>
+</html>
